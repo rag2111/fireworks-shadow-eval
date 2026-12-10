@@ -1,0 +1,37 @@
+# Token prices in USD per 1 million tokens (pay-per-token).
+#
+# Fireworks models: Microsoft Foundry GLOBAL STANDARD prices (Fireworks on Foundry runs on Fireworks
+# "Priority" serving), from the Azure Foundry Models pricing page and the Fireworks model catalog doc,
+# checked 3 Dec 2026. Data Zone Standard (US) is higher - e.g. FW-GLM-5.3 2.10 / 0.39 / 6.60.
+# OpenAI models: Azure OpenAI Global Standard list prices as used in Dec 2026.
+# ALWAYS replace with the customer's contracted / regional price before showing numbers to a customer.
+currency: USD
+
+models:
+  # ---- Frontier (primary) models -------------------------------------------
+  gpt-6.2-sol:      { input: 2.00, cached_input: 0.10,  output: 10.00 }
+  gpt-5.5:          { input: 5.00, cached_input: 0.50,  output: 30.00 }
+  gpt-5.4:          { input: 2.50, cached_input: 0.25,  output: 15.00 }
+  gpt-5.4-mini:     { input: 0.75, cached_input: 0.075, output: 4.50 }
+  gpt-5.1:          { input: 1.25, cached_input: 0.125, output: 10.00 }
+  gpt-5:            { input: 1.25, cached_input: 0.125, output: 10.00 }
+  gpt-4.1:          { input: 2.00, cached_input: 0.50,  output: 8.00 }
+  gpt-4o:           { input: 2.50, cached_input: 1.25,  output: 10.00 }
+
+  # ---- Fireworks on Foundry, Global Standard ---------------------------------
+  fw-deepseek-v4.1-flash:      { input: 0.375, cached_input: 0.008, output: 1.50 }
+  fw-deepseek-v4.1-flash-1017: { input: 0.375, cached_input: 0.008, output: 1.50 }   # verify on the pricing page
+  fw-glm-5.3:                  { input: 1.75,  cached_input: 0.325, output: 5.50 }
+  fw-glm-5.3-flash:            { input: 0.188, cached_input: 0.038, output: 0.625 }
+  fw-kimi-k3:                  { input: 3.00,  cached_input: 0.30,  output: 15.00 }
+
+# Map deployment names / gateway aliases to a priced model above.
+# Lookup order: exact model -> alias (this list + config/deployments.json) -> longest prefix match.
+aliases:
+  gpt54-prod: gpt-5.4
+  chat-prod: gpt-5.4
+  judge-gpt55: gpt-5.5
+  fw-deepseek-v4-1-flash: fw-deepseek-v4.1-flash
+  fw-glm-5-3: fw-glm-5.3
+  fw-glm-5-3-flash: fw-glm-5.3-flash
+  fw-kimi-k3: fw-kimi-k3

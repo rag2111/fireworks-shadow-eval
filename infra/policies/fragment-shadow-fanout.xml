@@ -1,0 +1,66 @@
+<fragment>
+	<!--
+	  Policy fragment: llm-shadow-fanout   (use in the INBOUND section of the customer's LLM API)
+	
+	  1. Captures the original chat-completions request (body is preserved for the primary call).
+	  2. Decides whether this call is mirrored (sample rate, x-shadow-skip / x-shadow-force headers).
+	  3. Builds a provider-neutral copy of the body and fires one fire-and-forget
+	     send-one-way-request per Fireworks model to the gateway's own /fireworks API.
+	     The client never waits for, nor sees, the shadow calls.
+	  Every shadow call carries x-shadow-correlation-id = the primary request id, so traces can be joined.
+	-->
+	<set-variable name="llmReqBody" value="@(context.Request.Body != null ? context.Request.Body.As<string>(preserveContent: true) : "")" />
+	<set-variable name="llmCorrelationId" value="@(context.RequestId.ToString())" />
+	<set-variable name="llmKind" value="@(context.Request.Headers.GetValueOrDefault("x-llm-trace-kind", "primary"))" />
+	<set-variable name="llmIsStream" value="@{
+		try {
+			var b = JObject.Parse(context.Variables.GetValueOrDefault<string>("llmReqBody", "{}"));
+			return ((bool?)b["stream"]) ?? false;
+		} catch { return false; }
+	}" />
+	<set-variable name="llmModel" value="@{
+		var d = context.Request.MatchedParameters.GetValueOrDefault("deployment-id", "");
+		if (!string.IsNullOrEmpty(d)) { return d; }
+		try {
+			var m = (string)JObject.Parse(context.Variables.GetValueOrDefault<string>("llmReqBody", "{}"))["model"];
+			return string.IsNullOrEmpty(m) ? "unknown" : m;
+		} catch { return "unknown"; }
+	}" />
+	<set-variable name="llmShadowEnabled" value="@{
+		if (context.Variables.GetValueOrDefault<string>("llmKind", "primary") != "primary") { return false; }
+		var skip = context.Request.Headers.GetValueOrDefault("x-shadow-skip", "").ToLower();
+		if (skip == "true" || skip == "1") { return false; }
+		var force = context.Request.Headers.GetValueOrDefault("x-shadow-force", "").ToLower();
+		if (force == "true" || force == "1") { return true; }
+		int rate = int.Parse("{{shadow-sample-rate}}");
+		return rate > new Random(Guid.NewGuid().GetHashCode()).Next(100);
+	}" />
+	<choose>
+		<when condition="@(context.Variables.GetValueOrDefault<bool>("llmShadowEnabled", false) && context.Variables.GetValueOrDefault<string>("llmReqBody", "").Length > 0)">
+			<!-- Provider-neutral body: drop streaming and OpenAI/Azure-only parameters -->
+			<set-variable name="llmShadowBaseBody" value="@{
+				try {
+					var b = JObject.Parse(context.Variables.GetValueOrDefault<string>("llmReqBody"));
+					if (b["messages"] == null) { return ""; }
+					var drop = new string[] { "stream", "stream_options", "store", "metadata", "service_tier", "prediction",
+						"modalities", "audio", "data_sources", "user_security_context", "reasoning_effort", "verbosity",
+						"prompt_cache_key", "safety_identifier", "web_search_options", "logit_bias" };
+					foreach (var p in drop) { b.Remove(p); }
+					if (b["max_completion_tokens"] != null) {
+						if (b["max_tokens"] == null) { b["max_tokens"] = b["max_completion_tokens"]; }
+						b.Remove("max_completion_tokens");
+					}
+					foreach (var m in b["messages"].Children<JObject>()) {
+						if ((string)m["role"] == "developer") { m["role"] = "system"; }
+					}
+					return b.ToString(Newtonsoft.Json.Formatting.None);
+				} catch { return ""; }
+			}" />
+			<choose>
+				<when condition="@(context.Variables.GetValueOrDefault<string>("llmShadowBaseBody", "").Length > 0)">
+__SHADOW_CALLS__
+				</when>
+			</choose>
+		</when>
+	</choose>
+</fragment>

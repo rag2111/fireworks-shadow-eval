@@ -1,0 +1,36 @@
+					<!-- shadow copy -> __ALIAS__ (__MODEL_ID__) -->
+					<send-one-way-request mode="new" timeout="__TIMEOUT__">
+						<set-url>{{apim-gateway-url}}/__FIREWORKS_PATH__/v1/chat/completions</set-url>
+						<set-method>POST</set-method>
+						<set-header name="Content-Type" exists-action="override">
+							<value>application/json</value>
+						</set-header>
+						<set-header name="api-key" exists-action="override">
+							<value>{{shadow-subscription-key}}</value>
+						</set-header>
+						<set-header name="x-shadow-correlation-id" exists-action="override">
+							<value>@(context.Variables.GetValueOrDefault<string>("llmCorrelationId"))</value>
+						</set-header>
+						<set-header name="x-shadow-alias" exists-action="override">
+							<value>__ALIAS__</value>
+						</set-header>
+						<set-header name="x-shadow-primary-model" exists-action="override">
+							<value>@(context.Variables.GetValueOrDefault<string>("llmModel", "unknown"))</value>
+						</set-header>
+						<set-header name="x-eval-item-id" exists-action="override">
+							<value>@(context.Request.Headers.GetValueOrDefault("x-eval-item-id", "-"))</value>
+						</set-header>
+						<set-header name="x-client-app" exists-action="override">
+							<value>@(context.Request.Headers.GetValueOrDefault("x-client-app", "-"))</value>
+						</set-header>
+						<set-body>@{
+							var b = JObject.Parse(context.Variables.GetValueOrDefault<string>("llmShadowBaseBody"));
+							b["model"] = "__MODEL_ID__";
+							var extra = JObject.Parse(System.Text.Encoding.UTF8.GetString(Convert.FromBase64String("__EXTRA_B64__")));
+							foreach (var p in extra.Properties()) { b[p.Name] = p.Value; }
+							int floor = __MIN_MAX_TOKENS__;
+							var mt = (int?)b["max_tokens"];
+							if (floor > 0 && (mt == null || floor > mt.Value)) { b["max_tokens"] = floor; }
+							return b.ToString(Newtonsoft.Json.Formatting.None);
+						}</set-body>
+					</send-one-way-request>

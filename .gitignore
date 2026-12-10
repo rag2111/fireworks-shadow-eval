@@ -1,0 +1,11 @@
+.env
+data/
+reports/
+infra/rendered/
+__pycache__/
+infra/.terraform/
+infra/*.tfstate
+infra/*.tfstate.*
+infra/terraform.tfvars
+infra/*.tfplan
+

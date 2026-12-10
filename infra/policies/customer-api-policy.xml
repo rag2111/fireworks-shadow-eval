@@ -1,0 +1,33 @@
+<!--
+  API policy: customer-llm  (exposes the customer's CURRENT frontier model through APIM)
+  inbound  : shadow fan-out to Fireworks + backend authentication + latency timer
+  backend  : forward (unbuffered when the client streams)
+  outbound : trace to Event Hubs
+-->
+<policies>
+	<inbound>
+		<base />
+		<include-fragment fragment-id="llm-shadow-fanout" />
+__PRIMARY_AUTH__
+		<set-backend-service backend-id="primary-backend" />
+		<set-variable name="llmBackendStartTicks" value="@(DateTime.UtcNow.Ticks)" />
+	</inbound>
+	<backend>
+		<choose>
+			<when condition="@(context.Variables.GetValueOrDefault<bool>("llmIsStream", false))">
+				<forward-request timeout="300" buffer-response="false" />
+			</when>
+			<otherwise>
+				<forward-request timeout="300" />
+			</otherwise>
+		</choose>
+	</backend>
+	<outbound>
+		<base />
+		<include-fragment fragment-id="llm-trace-log" />
+	</outbound>
+	<on-error>
+		<base />
+		<include-fragment fragment-id="llm-trace-error" />
+	</on-error>
+</policies>

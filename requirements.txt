@@ -1,0 +1,5 @@
+requests>=2.31
+PyYAML>=6.0
+rich>=13.0
+azure-eventhub>=5.11     # collector (Azure mode)
+openai>=1.40             # optional: customer app in SDK mode

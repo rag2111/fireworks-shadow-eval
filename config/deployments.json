@@ -1,0 +1,44 @@
+{
+  "fw-deepseek-v4-1-flash": {
+    "capacity": 75,
+    "format": "Fireworks",
+    "model_name": "FW-DeepSeek-V4.1-Flash",
+    "role": "shadow",
+    "sku_name": "GlobalStandard"
+  },
+  "fw-glm-5-3": {
+    "capacity": 75,
+    "format": "Fireworks",
+    "model_name": "FW-GLM-5.3",
+    "role": "shadow",
+    "sku_name": "GlobalStandard"
+  },
+  "fw-glm-5-3-flash": {
+    "capacity": 75,
+    "format": "Fireworks",
+    "model_name": "FW-GLM-5.3-Flash",
+    "role": "shadow",
+    "sku_name": "GlobalStandard"
+  },
+  "fw-kimi-k3": {
+    "capacity": 75,
+    "format": "Fireworks",
+    "model_name": "FW-Kimi-K3",
+    "role": "shadow",
+    "sku_name": "GlobalStandard"
+  },
+  "gpt54-prod": {
+    "capacity": 50,
+    "format": "OpenAI",
+    "model_name": "gpt-5.4",
+    "role": "primary",
+    "sku_name": "GlobalStandard"
+  },
+  "judge-gpt55": {
+    "capacity": 50,
+    "format": "OpenAI",
+    "model_name": "gpt-5.5",
+    "role": "judge",
+    "sku_name": "GlobalStandard"
+  }
+}

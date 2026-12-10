@@ -1,0 +1,47 @@
+<!--
+  API policy: fireworks-openweight  (OpenAI v1 facade over the Fireworks deployments in Microsoft Foundry)
+  Receives (a) shadow copies fired by llm-shadow-fanout and (b) direct calls (e.g. after cut-over).
+  "model" in the body is the Foundry deployment name. APIM authenticates to Foundry with its
+  managed identity, so no model key is stored anywhere.
+-->
+<policies>
+	<inbound>
+		<base />
+		<set-variable name="llmReqBody" value="@(context.Request.Body != null ? context.Request.Body.As<string>(preserveContent: true) : "")" />
+		<set-variable name="llmCorrelationId" value="@(context.Request.Headers.GetValueOrDefault("x-shadow-correlation-id", context.RequestId.ToString()))" />
+		<set-variable name="llmKind" value="@(context.Request.Headers.ContainsKey("x-shadow-correlation-id") ? "shadow" : context.Request.Headers.GetValueOrDefault("x-llm-trace-kind", "direct"))" />
+		<set-variable name="llmIsStream" value="@{
+			try {
+				var b = JObject.Parse(context.Variables.GetValueOrDefault<string>("llmReqBody", "{}"));
+				return ((bool?)b["stream"]) ?? false;
+			} catch { return false; }
+		}" />
+		<set-variable name="llmModel" value="@{
+			try {
+				var m = (string)JObject.Parse(context.Variables.GetValueOrDefault<string>("llmReqBody", "{}"))["model"];
+				return string.IsNullOrEmpty(m) ? "unknown" : m;
+			} catch { return "unknown"; }
+		}" />
+__FOUNDRY_AUTH__
+		<set-backend-service backend-id="foundry-openweight-backend" />
+		<set-variable name="llmBackendStartTicks" value="@(DateTime.UtcNow.Ticks)" />
+	</inbound>
+	<backend>
+		<choose>
+			<when condition="@(context.Variables.GetValueOrDefault<bool>("llmIsStream", false))">
+				<forward-request timeout="__FW_TIMEOUT__" buffer-response="false" />
+			</when>
+			<otherwise>
+				<forward-request timeout="__FW_TIMEOUT__" />
+			</otherwise>
+		</choose>
+	</backend>
+	<outbound>
+		<base />
+		<include-fragment fragment-id="llm-trace-log" />
+	</outbound>
+	<on-error>
+		<base />
+		<include-fragment fragment-id="llm-trace-error" />
+	</on-error>
+</policies>

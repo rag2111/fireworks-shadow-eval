@@ -1,0 +1,26 @@
+<fragment>
+	<!--
+	  Policy fragment: llm-trace-error   (use in the ON-ERROR section of every LLM API)
+	  Logs gateway-side failures (timeouts, policy errors, backend unreachable) with the same schema.
+	-->
+	<log-to-eventhub logger-id="eval-logger" partition-key="@(context.Variables.GetValueOrDefault<string>("llmCorrelationId", context.RequestId.ToString()))">@{
+		var rec = new JObject();
+		rec["schema"] = "llm-trace/v1";
+		rec["kind"] = context.Variables.GetValueOrDefault<string>("llmKind", "primary");
+		rec["correlationId"] = context.Variables.GetValueOrDefault<string>("llmCorrelationId", context.RequestId.ToString());
+		rec["requestId"] = context.RequestId.ToString();
+		rec["timestamp"] = DateTime.UtcNow.ToString("o");
+		rec["gateway"] = context.Deployment.ServiceName;
+		rec["api"] = context.Api != null ? context.Api.Name : "";
+		rec["model"] = context.Variables.GetValueOrDefault<string>("llmModel", "unknown");
+		rec["alias"] = context.Request.Headers.GetValueOrDefault("x-shadow-alias", context.Variables.GetValueOrDefault<string>("llmModel", "unknown"));
+		rec["primaryModel"] = context.Request.Headers.GetValueOrDefault("x-shadow-primary-model", "");
+		rec["evalItemId"] = context.Request.Headers.GetValueOrDefault("x-eval-item-id", "");
+		rec["clientApp"] = context.Request.Headers.GetValueOrDefault("x-client-app", "");
+		rec["statusCode"] = context.Response != null ? context.Response.StatusCode : 500;
+		rec["gatewayLatencyMs"] = Math.Round(context.Elapsed.TotalMilliseconds, 1);
+		rec["backendLatencyMs"] = Math.Round(context.Elapsed.TotalMilliseconds, 1);
+		rec["error"] = context.LastError != null ? (context.LastError.Source + ": " + context.LastError.Reason + " - " + context.LastError.Message) : "unknown error";
+		return rec.ToString(Newtonsoft.Json.Formatting.None);
+	}</log-to-eventhub>
+</fragment>

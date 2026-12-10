@@ -1,0 +1,91 @@
+# =============================================================================
+# Copy to terraform.tfvars and edit. Run scripts/check-readiness.sh first: it validates
+# the Fireworks registration, the model names/versions and the quota for every entry below.
+# =============================================================================
+
+subscription_id = "00000000-0000-0000-0000-000000000000"
+location        = "swedencentral"   # Global Standard Fireworks deployments: any public region.
+                                    # Data Zone Standard: US regions only (eastus, eastus2, westus3, ...).
+name_prefix     = "fwshadow"
+
+# ---------------------------------------------------------------------------
+# The customer's CURRENT model (the frontier model being challenged)
+# deployment_name = what the customer app sends today (Azure OpenAI deployment id / "model").
+# ---------------------------------------------------------------------------
+primary_model = {
+  source          = "foundry"          # "foundry" = deploy it in the new Foundry resource
+  deployment_name = "gpt54-prod"
+  model_name      = "gpt-5.4"
+  model_format    = "OpenAI"
+  # model_version = "2026-03-05"       # optional; omit to use the catalog default
+  sku_name        = "GlobalStandard"
+  capacity        = 50                 # thousands of tokens per minute for OpenAI models
+}
+
+# Keep the customer's existing endpoint instead (APIM still fronts it and mirrors the calls):
+# primary_model = {
+#   source            = "external"
+#   deployment_name   = "gpt54-prod"
+#   external_endpoint = "https://contoso-aoai.openai.azure.com"
+#   external_kind     = "azure-openai"   # or "openai-compatible"
+#   external_auth     = "api-key"        # or "bearer" / "managed-identity"
+# }
+# export TF_VAR_primary_external_api_key=...
+
+# ---------------------------------------------------------------------------
+# Fireworks open-weight models deployed in Foundry (they receive the shadow copies)
+# Catalog names: Foundry > Discover > Models, filter "FW-", or the readiness check output.
+# ---------------------------------------------------------------------------
+shadow_models = [
+  {
+    name           = "fw-deepseek-v4-1-flash"
+    model_name     = "FW-DeepSeek-V4.1-Flash"
+    sku_name       = "GlobalStandard"
+    capacity       = 1000
+    min_max_tokens = 4096
+  },
+  {
+    name           = "fw-glm-5-3"
+    model_name     = "FW-GLM-5.3"
+    sku_name       = "GlobalStandard"
+    capacity       = 1000
+    min_max_tokens = 4096
+  },
+  {
+    name           = "fw-glm-5-3-flash"
+    model_name     = "FW-GLM-5.3-Flash"
+    sku_name       = "GlobalStandard"
+    capacity       = 1000
+    min_max_tokens = 4096
+  },
+  # Larger and pricier; add it when the customer needs a quality ceiling:
+  # {
+  #   name           = "fw-kimi-k3"
+  #   model_name     = "FW-Kimi-K3"
+  #   sku_name       = "GlobalStandard"
+  #   capacity       = 1000
+  #   min_max_tokens = 8192
+  # },
+]
+
+# Optional dedicated judge (recommended). Without it the primary deployment also judges.
+judge_model = {
+  deployment_name = "judge-gpt55"
+  model_name      = "gpt-5.5"
+  model_format    = "OpenAI"
+  sku_name        = "GlobalStandard"
+  capacity        = 50
+}
+
+# ---------------------------------------------------------------------------
+# API Management
+# ---------------------------------------------------------------------------
+create_apim          = true            # false = reuse the customer's APIM:
+# existing_apim_name           = "contoso-apim"
+# existing_apim_resource_group = "rg-contoso-integration"
+# deploy_customer_api          = false # customer keeps its own LLM API and adds the include-fragment lines
+apim_sku             = "BasicV2"
+apim_publisher_email = "admin@contoso.com"
+
+shadow_sample_rate     = 100           # % of production calls mirrored
+shadow_timeout_seconds = 180

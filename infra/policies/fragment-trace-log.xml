@@ -1,0 +1,64 @@
+<fragment>
+	<!--
+	  Policy fragment: llm-trace-log   (use in the OUTBOUND section of every LLM API)
+	
+	  Emits one JSON trace per call to Event Hubs (logger "eval-logger"):
+	  kind (primary | shadow | direct | judge), correlation id, model, latency, token usage,
+	  request (primary only) and response content. Streaming responses are logged without body.
+	  Event Hubs messages from APIM are capped at 200 KB, so large payloads are truncated.
+	-->
+	<log-to-eventhub logger-id="eval-logger" partition-key="@(context.Variables.GetValueOrDefault<string>("llmCorrelationId", context.RequestId.ToString()))">@{
+		var isStream = context.Variables.GetValueOrDefault<bool>("llmIsStream", false);
+		string respText = "";
+		if (!isStream && context.Response.Body != null) { respText = context.Response.Body.As<string>(preserveContent: true) ?? ""; }
+		long nowTicks = DateTime.UtcNow.Ticks;
+		long startTicks = context.Variables.GetValueOrDefault<long>("llmBackendStartTicks", 0L);
+		double backendMs = startTicks > 0 ? (nowTicks - startTicks) / 10000.0 : context.Elapsed.TotalMilliseconds;
+		JObject resp = null;
+		try { if (respText.Length > 0) { resp = JObject.Parse(respText); } } catch { resp = null; }
+		string content = null; string finish = null; string toolCalls = null; string reasoning = null; string respModel = null;
+		JToken usage = null;
+		if (resp != null) {
+			usage = resp["usage"];
+			respModel = (string)resp["model"];
+			try {
+				var msg = resp["choices"][0]["message"];
+				content = (string)msg["content"];
+				reasoning = (string)msg["reasoning_content"];
+				if (msg["tool_calls"] != null) { toolCalls = msg["tool_calls"].ToString(Newtonsoft.Json.Formatting.None); }
+				finish = (string)resp["choices"][0]["finish_reason"];
+			} catch { }
+		}
+		var kind = context.Variables.GetValueOrDefault<string>("llmKind", "primary");
+		var req = kind == "shadow" ? "" : context.Variables.GetValueOrDefault<string>("llmReqBody", "");
+		int status = context.Response.StatusCode;
+		var rec = new JObject();
+		rec["schema"] = "llm-trace/v1";
+		rec["kind"] = kind;
+		rec["correlationId"] = context.Variables.GetValueOrDefault<string>("llmCorrelationId", context.RequestId.ToString());
+		rec["requestId"] = context.RequestId.ToString();
+		rec["timestamp"] = DateTime.UtcNow.ToString("o");
+		rec["gateway"] = context.Deployment.ServiceName;
+		rec["api"] = context.Api.Name;
+		rec["operation"] = context.Operation.Id;
+		rec["model"] = context.Variables.GetValueOrDefault<string>("llmModel", "unknown");
+		rec["alias"] = context.Request.Headers.GetValueOrDefault("x-shadow-alias", context.Variables.GetValueOrDefault<string>("llmModel", "unknown"));
+		rec["primaryModel"] = context.Request.Headers.GetValueOrDefault("x-shadow-primary-model", "");
+		rec["responseModel"] = respModel;
+		rec["evalItemId"] = context.Request.Headers.GetValueOrDefault("x-eval-item-id", "");
+		rec["clientApp"] = context.Request.Headers.GetValueOrDefault("x-client-app", "");
+		rec["statusCode"] = status;
+		rec["stream"] = isStream;
+		rec["backendLatencyMs"] = Math.Round(backendMs, 1);
+		rec["gatewayLatencyMs"] = Math.Round(context.Elapsed.TotalMilliseconds, 1);
+		rec["usage"] = usage;
+		rec["finishReason"] = finish;
+		rec["request"] = req.Length > 60000 ? req.Substring(0, 60000) : req;
+		rec["requestTruncated"] = req.Length > 60000;
+		rec["content"] = content == null ? null : (content.Length > 60000 ? content.Substring(0, 60000) : content);
+		rec["reasoningChars"] = reasoning == null ? 0 : reasoning.Length;
+		rec["toolCalls"] = toolCalls == null ? null : (toolCalls.Length > 20000 ? toolCalls.Substring(0, 20000) : toolCalls);
+		rec["error"] = status >= 400 ? (respText.Length > 4000 ? respText.Substring(0, 4000) : respText) : null;
+		return rec.ToString(Newtonsoft.Json.Formatting.None);
+	}</log-to-eventhub>
+</fragment>

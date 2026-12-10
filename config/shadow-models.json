@@ -1,0 +1,30 @@
+[
+  {
+    "alias": "fw-deepseek-v4-1-flash",
+    "extraBody": {},
+    "foundryModel": "FW-DeepSeek-V4.1-Flash",
+    "minMaxTokens": 4096,
+    "modelId": "fw-deepseek-v4-1-flash"
+  },
+  {
+    "alias": "fw-glm-5-3",
+    "extraBody": {},
+    "foundryModel": "FW-GLM-5.3",
+    "minMaxTokens": 4096,
+    "modelId": "fw-glm-5-3"
+  },
+  {
+    "alias": "fw-glm-5-3-flash",
+    "extraBody": {},
+    "foundryModel": "FW-GLM-5.3-Flash",
+    "minMaxTokens": 4096,
+    "modelId": "fw-glm-5-3-flash"
+  },
+  {
+    "alias": "fw-kimi-k3",
+    "extraBody": {},
+    "foundryModel": "FW-Kimi-K3",
+    "minMaxTokens": 8192,
+    "modelId": "fw-kimi-k3"
+  }
+]
